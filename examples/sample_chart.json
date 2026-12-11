@@ -1,0 +1,15 @@
+{
+ "id":"0123456789abcdef0123456789abcdef",
+ "title":"Original Worship Demo (illustrative)",
+ "key":"G major", "bpm":72, "beats_per_bar":4,"duration":6.668,"method":"manual-example",
+ "beats":[
+  {"index":0,"bar":1,"beat":1,"start":0,"end":0.833,"chord":"G","score":1,"section":"Verse"},
+  {"index":1,"bar":1,"beat":2,"start":0.833,"end":1.667,"chord":"G","score":1,"section":""},
+  {"index":2,"bar":1,"beat":3,"start":1.667,"end":2.5,"chord":"G","score":1,"section":""},
+  {"index":3,"bar":1,"beat":4,"start":2.5,"end":3.333,"chord":"G","score":1,"section":""},
+  {"index":4,"bar":2,"beat":1,"start":3.333,"end":4.167,"chord":"D","score":1,"section":""},
+  {"index":5,"bar":2,"beat":2,"start":4.167,"end":5,"chord":"D","score":1,"section":""},
+  {"index":6,"bar":2,"beat":3,"start":5,"end":5.833,"chord":"D","score":1,"section":""},
+  {"index":7,"bar":2,"beat":4,"start":5.833,"end":6.668,"chord":"D","score":1,"section":""}
+ ]
+}
