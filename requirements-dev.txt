@@ -1,2 +1,2 @@
--r requirements-audio.txt
-pytest>=8,<10
+# Local development, audio analysis, supervised training, tests.
+-r requirements-train.txt

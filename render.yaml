@@ -1,3 +1,5 @@
+# Render Free PREVIEW: chart editor and Nashville export only.
+# For CPU transcription, upgrade RAM and install requirements-audio.txt.
 services:
   - type: web
     name: worshipchart-ai

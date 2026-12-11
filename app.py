@@ -8,12 +8,14 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from flask import Flask, Response, jsonify, render_template, request
+from dotenv import load_dotenv
 from werkzeug.utils import secure_filename
 
 from storage import init_storage, persistent, read_chart, write_chart
 from worshipchart.charts import rendered, export_text, export_csv, validate_chart
 
 ROOT = Path(__file__).resolve().parent
+load_dotenv(ROOT / ".env", override=False)
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = int(os.getenv('MAX_UPLOAD_MB', '20')) * 1024 * 1024
 ALLOWED = {'.wav', '.mp3', '.flac', '.ogg', '.m4a'}
@@ -99,7 +101,7 @@ def analyze():
             analysis = extract(path, float(tempo_text) if tempo_text else None, meter,
                                max_duration=int(os.getenv('MAX_AUDIO_SECONDS', '180')))
         model = None
-        model_path = ROOT / 'models' / 'chord_model.joblib'
+        model_path = Path(os.getenv('CHORD_MODEL_PATH', str(ROOT / 'models' / 'chord_model.joblib')))
         if model_path.exists():
             # Only deploy a model you trained and reviewed yourself.
             import joblib
@@ -174,7 +176,7 @@ def export(fmt):
 
 @app.get('/api/health')
 def health():
-    return jsonify({'ok': True, 'service': 'WorshipChart AI', 'version': '0.2.0'})
+    return jsonify({'ok': True, 'service': 'WorshipChart AI', 'version': '0.3.0'})
 
 
 @app.errorhandler(413)
