@@ -1,122 +1,109 @@
-# WorshipChart AI · Local MVP v0.1
+# WorshipChart AI — GitHub + Render edition (v0.2)
 
-A local-first educational audio-to-chord-chart prototype oriented toward church worship bands. **This is not a trained deep-learning music transcription model.** Its initial estimator uses harmonic chroma, chord templates and modest beat-level smoothing. The optional `train.py` creates a *first trained* beat-level classifier from corrected charts.
+A private prototype for worship-band **chord charts and Nashville numbers**. The app can display, edit, transpose and export charts. An optional CPU audio analyzer uses chroma templates to propose major/minor chords. This is an **educational transcription baseline**, not an accurate full-score generator.
 
-## What works
+## What's in this repository
 
-- Upload audio (WAV/MP3/FLAC/OGG/M4A depending on codecs) in a local Flask app.
-- Estimate BPM and key; optionally supply BPM manually and choose 3/4, 4/4 or 6/4 beat counts. (6/4 is not compound 6/8.)
-- Compute chroma and a regular beat grid beginning at t=0; label major/minor triads, smooth isolated changes.
-- Edit all chord labels and section cues, change the key, preview Nashville numbers.
-- Export text chord charts, Nashville charts, CSV beat annotations, and JSON.
-- Transpose chart export by a selected number of semitones.
-- Save edited charts as local JSON in `data/`.
-- Optional local scikit-learn chord classifier, trained from reviewed audio/chart pairs.
+- `app.py` — Flask JSON API, Basic authentication, upload checks, chart exports.
+- `storage.py` — local temporary JSON or optional persistent PostgreSQL storage.
+- `worshipchart/` — audio DSP, chord and Nashville conversion, chart formatting.
+- `templates/`, `static/` — browser editor and test-chart loading.
+- `examples/sample_chart.json` — editable demo without heavy dependencies.
+- `examples/synthetic_chords.wav` — synthetic audio for testing locally.
+- `train.py` — optional offline supervised scikit-learn training for labeled songs.
+- `render.yaml` — free Render Blueprint, UI-only by default.
+- `requirements.txt` — lightweight web deployment.
+- `requirements-audio.txt` — web + full audio analysis dependencies.
+- `requirements-dev.txt` — complete local development and test requirements.
 
-## Requirements
+## Quick deploy to Render Free (UI + Nashville, audio transcription DISABLED)
 
-- 64-bit Linux, Python 3.11+ recommended, 16 GB RAM; CPU-only supported.
-- 20+ GB free disk space recommended for audio/datasets and Python dependencies.
-- `ffmpeg` and `libsndfile1` (Ubuntu/Debian package names); 1–10 minute clips, maximum 60 MB upload.
-- Uses no external APIs or model downloads. No Ollama required for this specialized task.
+1. Create an **empty GitHub repository** for the app.
+2. Upload **the contents of this folder at the repository root** (not the enclosing folder). Keep `render.yaml` and `app.py` at the top level.
+3. On Render: **New → Blueprint**, connect the GitHub repo and apply `render.yaml`. Alternatively create a Python Web Service manually with:
+   - **Build**: `pip install -r requirements.txt`
+   - **Start**: `gunicorn --workers 1 --threads 2 --timeout 120 --bind 0.0.0.0:$PORT app:app`
+   - **Health check path**: `/api/health`
+4. Configure required environment variables **in the Render dashboard**:
+   - `APP_USERNAME` — a private username.
+   - `APP_PASSWORD` — a **long random unique password**. Do not commit it to GitHub.
+   - `ENABLE_AUDIO_ANALYSIS=false` (default).
+5. Open the Render URL via **HTTPS**. Your browser will ask for the username/password (HTTP Basic Auth).
+6. Select **Load example chart**, edit chords, transpose, and export chord/Nashville/CSV/JSON.
 
-## Install (Ubuntu/Debian)
+> **Important:** Free web services spin down when idle and have an **ephemeral filesystem**. With no `DATABASE_URL`, saved chart data disappears on restarts/spin-downs. Export JSON to your own computer. Free Render Postgres also has limitations, including 30-day expiration. For ongoing charts, configure a suitable durable PostgreSQL instance/plan. No audio recordings are persisted by this application after processing.
+
+### Configure durable charts (recommended)
+
+Provision a PostgreSQL database that won't expire and set `DATABASE_URL` in Render's Environment tab with its PostgreSQL connection URI. `storage.py` creates the `charts` table when saving the first chart, and uses parameterized queries. With `DATABASE_URL`, chart corrections and chart IDs survive web-server restarts. Chart data is protected by the single application username/password, not by separate user accounts. No object storage is necessary in v0.2 because audio is not retained.
+
+### Enable audio transcription later (paid/increased-memory service)
+
+This feature is **NOT** enabled in the Free Blueprint. It needs more memory and CPU than Render Free provides for reliable use; a paid 2–4 GB RAM compute tier or a separate local worker is a practical starting point. CPU processing can still be slow or time out on long songs.
+
+1. Upgrade the web service to a tier with sufficient RAM (start by testing at least 2 GB).
+2. Change Render's **Build Command** to:
+   ```bash
+   pip install -r requirements-audio.txt
+   ```
+3. Set `ENABLE_AUDIO_ANALYSIS=true`.
+4. Keep `MAX_AUDIO_SECONDS=180` (3-minute limit) initially, and `MAX_UPLOAD_MB=20`.
+5. Redeploy and test using short permitted WAV/MP3 files. The `gunicorn --timeout 120` starter setting can terminate long analysis requests; do not treat it as a production job queue. For real recordings or multiple users, run analysis asynchronously in a separate worker, with persistent job storage.
+
+**Caution:** Editing `render.yaml` and redeploying a Blueprint can re-apply Blueprint settings. For a stable paid deployment, update the Blueprint's `plan`, `buildCommand` and `ENABLE_AUDIO_ANALYSIS` rather than relying only on dashboard overrides. Never enable audio analysis on the free 512 MB image; memory exhaustion is likely.
+
+## Local Linux setup
 
 ```bash
 sudo apt update
-sudo apt install -y python3 python3-venv python3-pip ffmpeg libsndfile1
-unzip worshipchart_ai_mvp.zip
-cd worshipchart_ai
+sudo apt install -y python3-venv python3-pip ffmpeg libsndfile1
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-python -m pytest -q
+pip install -r requirements-dev.txt
+export APP_USERNAME=admin
+export APP_PASSWORD='replace-this-with-a-strong-private-password'
+export ENABLE_AUDIO_ANALYSIS=true
 python app.py
 ```
 
-Open **http://127.0.0.1:5000** in your browser. Analyze a short recording where you know the chords. For better first tests use a simple original rehearsal track with strong harmonic instruments, fixed tempo, and chord changes on strong beats.
+Go to `http://127.0.0.1:5000` and enter your configured credentials. Run tests with `python -m pytest -q`.
 
-In some environments, package setup may require `sudo apt install python3-dev build-essential` or a suitable system audio codec. `librosa` may cache JIT compilation on first use.
-
-## Local API
-
-- `GET /api/health`
-- `POST /api/analyze`: multipart `audio`, optional `bpm`, `meter` (`3`, `4`, `6`)
-- `POST /api/save`: JSON chart
-- `GET /api/chart/<id>`
-- `POST /api/export/chords|nashville|csv|json`: JSON chart body
-
-An example edited JSON chart is in `examples/sample_chart.json`.
-
-## Chart schema (v0.1)
-
-```json
-{
-  "id": "32-character-hex-id", "title": "Original Demo",
-  "key": "G major", "bpm": 72, "beats_per_bar": 4,
-  "duration": 120.0, "method": "chroma-template",
-  "beats": [
-    {"index": 0, "bar": 1, "beat": 1, "start": 0.0, "end": 0.833,
-     "chord": "G", "score": 0.83, "section": "Intro"}
-  ]
-}
-```
-
-`score` is cosine-like template similarity, **not** probability or validated confidence. `section` is a manual annotation. Model supports 24 major/minor chords; edited chords can include simple slash bass, `7`, `maj7`, `m7`, `sus2`, `sus4`, `add9`, `dim`, `aug`. `N` = no chord, `?` = unknown. Many chord alterations and enharmonic spellings are not yet supported.
-
-## Training dataset schema
-
-Use only recordings and chart annotations you may lawfully use. Every annotation must use the **same** audio source and BPM-based beat grid that the app uses. Corrections to beat alignment currently require changing the BPM or editing annotations externally. Save reviewed JSON charts. For each annotated song, put audio and chart files under `annotations/` and make a manifest:
-
-`annotations/manifest.json`:
-
-```json
-[
-  {"song_id":"song-001", "audio":"song-001.wav", "chart":"song-001.json"},
-  {"song_id":"song-002", "audio":"song-002.wav", "chart":"song-002.json"},
-  {"song_id":"song-003", "audio":"song-003.wav", "chart":"song-003.json"}
-]
-```
-
-A `song_id` must identify a **composition**, not just the recording. Keep recordings/variations of the same composition in the same evaluation group, to avoid overestimating generalization.
-
-Train:
+## Git commands (after extracting the archive)
 
 ```bash
-python train.py --manifest annotations/manifest.json
+git init
+git add .
+git commit -m "Initial WorshipChart AI Render deployment"
+git branch -M main
+git remote add origin https://github.com/YOUR-USERNAME/YOUR-REPO.git
+git push -u origin main
 ```
 
-The script extracts beat-aggregated 12-dimensional chroma features, uses only verified major/minor chord labels, fits standardized multinomial-style logistic regression, and evaluates on songs excluded from training by `GroupShuffleSplit`. It then writes the training-fold model to `models/chord_model.joblib`, which Flask automatically loads on next analysis. **Never load an untrusted `.joblib` file** (pickle-based deserialization can execute code).
+Use an existing empty repository. If GitHub reports conflicting remote history, reconcile the histories rather than forcing a push. Ensure `.env`, private audio, dataset files, and trained models are NOT included in commits.
 
-The small dataset example in the manifest is a schema illustration, not included real training data. With only 3 songs, evaluation is extremely noisy. Aim for dozens of legally usable, diverse annotated compositions before drawing conclusions. In production, set aside a locked test set and tune only on development data.
+## API endpoints
 
-## Model architecture now and next
+| Method | Path | Behavior |
+|---|---|---|
+| GET | `/api/health` | Public health check, no credentials |
+| GET | `/api/config` | Authentication required; preview capabilities |
+| POST | `/api/demo` | Load demo chart with a new ID |
+| POST | `/api/analyze` | Audio inference **only when enabled** |
+| POST | `/api/save` | Save corrected chart |
+| GET | `/api/chart/<id>` | Retrieve a saved chart |
+| POST | `/api/export/chords` | Plain-text chord chart |
+| POST | `/api/export/nashville` | Plain-text Nashville number chart |
+| POST | `/api/export/csv` | Beat-level CSV |
+| POST | `/api/export/json` | Structured chart |
 
-Current baseline: `audio → harmonic separation → 12-bin chroma → per-beat aggregate → major/minor chord-template similarity → one-beat majority smoothing`.
+## Security, limitations and next steps
 
-First trained model: `audio → same 12-bin chroma → standardized features → logistic regression (24 chord classes) → smoothing`.
+- This is a **private pilot for one trusted operator**. HTTP Basic Auth works behind Render HTTPS; it is not full user authentication or multi-tenant authorization. Use a unique password, rotate it if exposed, and consider session logins and proper accounts for a real church team.
+- `/api/health` is intentionally public for Render health checks. Other endpoints require a configured password. Write requests reject cross-origin browser requests.
+- Do not publish copyrighted audio, personally identifying metadata, proprietary charts, or private training recordings in a public GitHub repository. Upload only tracks you're permitted to analyze.
+- Audio is temporarily processed on-server and then discarded. The application **does not support** an asynchronous transcription queue, audio playback/scrubbing, PDF export, or per-user sharing yet.
+- Baseline chord estimates support major/minor triads only and the beat grid is anchored at 0 seconds; outputs require human review. Slash chords and richer Nashville symbols can be manually edited in the chart but are not detected automatically.
+- Save corrected charts to train/evaluate future models. Never assume apparent chart agreement establishes ground-truth accuracy.
+- Before opening the system publicly, add user accounts, database migrations, object storage, rate limits, job queue, monitoring, input scanning, and scheduled backups.
 
-Future research: `audio → CQT/log-mel spectrogram → small CRNN or temporal transformer → root/quality/bass heads → structured temporal decoding → editor`. In 16 GB CPU-only environment, keep sequence lengths/model sizes small. Train a modest CRNN only once the curated dataset justifies it.
-
-## Honest limitations
-
-- Beat **phase** and time signature cannot reliably be inferred here; regular grid assumes the first beat is at 0. Accurate downbeats, syncopations, push/pull tempo, stops, and halftime feel require a better alignment model or a manual editor.
-- Key estimation is a statistical guess. Nashville analysis always uses the **user-confirmed key**, not automatic root-relative semantics.
-- Initial model detects only 24 major/minor triad classes; seventh chords, slash chords, sus/add chords and modal harmony require editing.
-- Does not transcribe lyrics, melodies, bass lines or instrument-specific scores; does not generate MusicXML or PDF yet.
-- Does not separate drums/vocals, identify section names automatically, or play uploaded audio in the UI.
-- Some audio files fail to decode; convert to standard WAV (PCM) with ffmpeg.
-- Local-only: no user login, production rate limiting or hardened isolation. **Do not expose the Flask server to the public internet.** Uploaded audio is temporarily processed and not stored by the app; edited JSON charts are kept locally.
-
-## Evaluation
-
-Use unseen compositions and record: (1) chord exact-match beat accuracy; (2) root-only accuracy; (3) key accuracy; (4) major/minor class precision/recall; (5) chord-change timing error; (6) human correction minutes per recording; (7) correct Nashville output given confirmed key. Compare the trained model against the baseline on the **same held-out songs**. Keep evaluation stratified by recording type and difficulty (full band, acoustic, pad-heavy, multitrack).
-
-## Suggested next milestones
-
-1. True beat/downbeat alignment with a clickable editor synchronized to audio.
-2. Richer chord vocabulary and `N` (no chord) classification.
-3. Separate root, quality, and bass heads, plus confidence calibration.
-4. Nashville style presets, manual sections, repeats, codas, and printable PDF/ChordPro.
-5. Better temporal decoding and a model trained on a substantial worship-focused dataset.
+Official Render references: https://render.com/docs/deploy-flask · https://render.com/docs/free · https://render.com/docs/blueprint-spec
