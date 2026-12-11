@@ -1,0 +1,6 @@
+[
+  {"start": 0, "end": 2, "chord": "G"},
+  {"start": 2, "end": 4, "chord": "D"},
+  {"start": 4, "end": 6, "chord": "Em"},
+  {"start": 6, "end": 8, "chord": "C"}
+]

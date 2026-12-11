@@ -1,3 +1,73 @@
+# WorshipChart AI v0.4 — Multi-Model Recognition Lab
+
+This updates v0.3 and keeps **one repository** for Linux development/training and Render's lightweight editor.
+
+## What is actually integrated?
+
+- **Librosa chroma baseline:** functional local CPU inference and training data creation.
+- **Self-trained chord classifier:** supported when you have locally trained a trusted `models/chord_model.joblib`.
+- **LV-Chordia:** wired directly to its published Python `chord_recognition` API, optional install on Linux; requires local model installation and end-to-end testing on your machine.
+- **ChordMini:** external JSON adapter + comparison workflow only. ChordMini's separate repo and checkpoint setup are **not** shipped, and this package does not yet invoke its model automatically. Export its time-aligned predictions and compare with the same evaluation tool.
+- **Beat This!:** optional experimental Python adapter in `worshipchart/models/beat_tracker.py`. NOT connected to chart measure assignment yet; beat/downbeat ordering must be validated against your installed version. Baseline still uses a regular grid starting at 0 seconds.
+- **Render:** only the lightweight Flask preview; heavy dependencies intentionally not deployed on free tier.
+
+## Linux quick start
+
+```bash
+sudo apt update
+sudo apt install -y python3 python3-venv python3-pip git ffmpeg libsndfile1
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+cp .env.example .env
+# Change credentials in .env, and set ENABLE_AUDIO_ANALYSIS=true
+python -m pytest -q
+python app.py
+```
+
+### Enable LV-Chordia on Linux
+
+```bash
+python -m pip install -r requirements-lv-chordia.txt
+python scripts/run_baseline.py examples/synthetic_chords.wav --output outputs/baseline.json
+python scripts/run_lv_chordia.py examples/synthetic_chords.wav --output outputs/lv.json
+# Select LV-Chordia in the web dropdown, then upload a short recording.
+```
+
+The LV-Chordia package currently installs from its GitHub repository rather than a newly maintained PyPI release. Download/build times vary; ensure you have sufficient free disk space. First attempt a short audio excerpt on CPU before full songs.
+
+### Optional beat research
+
+```bash
+python -m pip install -r requirements-beat-this.txt
+```
+
+### Compare against held-out annotated reference segments
+
+```bash
+python scripts/compare_models.py --reference examples/reference_segments.json --predictions outputs/lv.json outputs/chordmini.json
+```
+
+Prediction JSON must have a list of objects `{"start": 0, "end": 2, "chord": "G"}`; alternatively `start_time/end_time` fields work. The example reference is illustrative and MUST NOT be treated as ground truth for arbitrary audio. Build reference files by manual listening and validation.
+
+### Training your worship-specific model
+
+Retain the v0.3 supervised process, using corrected chart JSON and audio in `annotations/`. See below. Do not train on your test songs; evaluate by song rather than by random beat.
+
+## Model selection notes
+
+A richer model may improve chord quality recognition but not necessarily produce reliable bass inversions. Unsupported qualities are emitted as `?`, never silently guessed. Some UI chord spellings remain unsupported in this early version. Keep human review mandatory.
+
+## External tools, models, and licensing
+
+- LV-Chordia: https://github.com/openmirlab/lv-chordia
+- ChordMini: https://github.com/ptnghia-j/ChordMini
+- Beat This!: https://github.com/CPJKU/beat_this
+
+Source code licenses, weights, and training-audio permissions may differ. Inspect licenses before redistribution/commercialization. Third-party weights are **not included** in this archive.
+
+## Existing v0.3 documentation
+
 # WorshipChart AI v0.3 — One repository, Linux training + Render preview
 
 **MVP status:** Chord chart/Nashville editor and exports are working prototype functionality. Audio inference is a basic chroma/template estimator, **not** an accurate multi-instrument transcription model. Local supervised training uses a simple scikit-learn classifier, not an LLM. Verify each chart with a musician.

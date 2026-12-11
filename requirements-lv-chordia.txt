@@ -1,0 +1,4 @@
+# Optional heavyweight model for local Linux only; NOT installed on Render Free.
+-r requirements-audio.txt
+# Requires git, and will install model-specific PyTorch dependencies.
+lv-chordia @ git+https://github.com/openmirlab/lv-chordia.git

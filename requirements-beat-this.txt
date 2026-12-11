@@ -1,0 +1,3 @@
+# Optional CPU beat/downbeat research, not required for first chart MVP
+-r requirements-audio.txt
+beat-this

@@ -68,7 +68,7 @@ def index():
 @app.get('/api/config')
 def config():
     return jsonify({'audio_enabled': AUDIO_ENABLED, 'persistent': persistent(),
-                    'max_upload_mb': app.config['MAX_CONTENT_LENGTH'] // (1024 * 1024)})
+                    'max_upload_mb': app.config['MAX_CONTENT_LENGTH'] // (1024 * 1024), 'backends': ['baseline', 'trained', 'lv_chordia']})
 
 
 @app.post('/api/demo')
@@ -93,6 +93,10 @@ def analyze():
     try:
         # Avoid importing heavy libraries on low-memory preview instances.
         from worshipchart.audio import extract, predict, smooth, estimate_key, to_beats
+        backend = request.form.get('backend', 'baseline')
+        from worshipchart.models.registry import ALLOWED_BACKENDS, align_to_beats
+        if backend not in ALLOWED_BACKENDS:
+            return err('Unknown model backend')
         tempo_text = request.form.get('bpm', '').strip()
         meter = int(request.form.get('meter', '4'))
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -100,14 +104,28 @@ def analyze():
             file.save(path)
             analysis = extract(path, float(tempo_text) if tempo_text else None, meter,
                                max_duration=int(os.getenv('MAX_AUDIO_SECONDS', '180')))
+            if backend == 'lv_chordia':
+                from worshipchart.models.lv_chordia import recognize
+                try:
+                    segments = recognize(path)
+                except RuntimeError as exc:
+                    return err(str(exc), 422)
+        # The beat grid remains based on BPM and starts at t=0; phase is not yet verified.
         model = None
-        model_path = Path(os.getenv('CHORD_MODEL_PATH', str(ROOT / 'models' / 'chord_model.joblib')))
-        if model_path.exists():
-            # Only deploy a model you trained and reviewed yourself.
+        if backend == 'trained':
+            model_path = Path(os.getenv('CHORD_MODEL_PATH', str(ROOT / 'models' / 'chord_model.joblib')))
+            if not model_path.exists():
+                return err('No trained model found. Train locally first or use the baseline.', 422)
             import joblib
-            model = joblib.load(model_path)
-        labels, scores = predict(analysis['features'], model)
-        labels = smooth(labels)
+            model = joblib.load(model_path)  # ONLY load self-generated, trusted local weights
+        if backend == 'lv_chordia':
+            # LV-Chordia returns time segments, which we align to the existing beat grid.
+            baseline_labels, baseline_scores = predict(analysis['features'])
+            beats = to_beats(analysis, smooth(baseline_labels), baseline_scores)
+            beats = align_to_beats(segments, beats)
+        else:
+            labels, scores = predict(analysis['features'], model)
+            beats = to_beats(analysis, smooth(labels), scores)
         chart = {
             'id': uuid.uuid4().hex,
             'title': Path(secure_filename(file.filename)).stem[:100],
@@ -115,8 +133,8 @@ def analyze():
             'bpm': analysis['bpm'],
             'beats_per_bar': meter,
             'duration': analysis['duration'],
-            'beats': to_beats(analysis, labels, scores),
-            'method': 'trained' if model is not None else 'chroma-template',
+            'beats': beats,
+            'method': backend,
         }
         write_chart(chart)
         return jsonify(rendered(chart))
@@ -176,7 +194,7 @@ def export(fmt):
 
 @app.get('/api/health')
 def health():
-    return jsonify({'ok': True, 'service': 'WorshipChart AI', 'version': '0.3.0'})
+    return jsonify({'ok': True, 'service': 'WorshipChart AI', 'version': '0.4.0'})
 
 
 @app.errorhandler(413)
