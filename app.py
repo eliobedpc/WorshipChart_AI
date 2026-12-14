@@ -13,6 +13,7 @@ from werkzeug.utils import secure_filename
 
 from storage import init_storage, persistent, read_chart, write_chart
 from worshipchart.charts import rendered, export_text, export_csv, validate_chart
+from worshipchart.arrangement import measures, chordpro
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env", override=False)
@@ -135,6 +136,7 @@ def analyze():
             'duration': analysis['duration'],
             'beats': beats,
             'method': backend,
+            'lyrics': [],
         }
         write_chart(chart)
         return jsonify(rendered(chart))
@@ -182,6 +184,8 @@ def export(fmt):
             body, mime, ext = json.dumps(rendered(chart), indent=2), 'application/json', 'json'
         elif fmt == 'csv':
             body, mime, ext = export_csv(chart), 'text/csv', 'csv'
+        elif fmt in ('chordpro', 'chordpro_numbers'):
+            body, mime, ext = chordpro(rendered(chart), 'nashville' if fmt == 'chordpro_numbers' else 'chords'), 'text/plain', 'cho'
         elif fmt in ('chords', 'nashville'):
             body, mime, ext = export_text(chart, fmt), 'text/plain', 'txt'
         else:
@@ -194,7 +198,7 @@ def export(fmt):
 
 @app.get('/api/health')
 def health():
-    return jsonify({'ok': True, 'service': 'WorshipChart AI', 'version': '0.4.0'})
+    return jsonify({'ok': True, 'service': 'WorshipChart AI', 'version': '0.5.0'})
 
 
 @app.errorhandler(413)

@@ -1,4 +1,5 @@
 import csv, io, json
+from .arrangement import measures, measure_text, chordpro
 from .theory import romanless_number, transpose, transpose_key, parse_key, CHORD_RE
 
 def validate_chart(payload):
@@ -10,6 +11,15 @@ def validate_chart(payload):
         c=str(row.get('chord','')).strip()
         if c not in ('N','?') and not CHORD_RE.fullmatch(c): raise ValueError('Unsupported chord '+c)
         if len(str(row.get('section','')))>50: raise ValueError('Section is too long')
+    lyrics=payload.get('lyrics', [])
+    if not isinstance(lyrics,list) or len(lyrics)>2000: raise ValueError('Invalid lyric annotations')
+    for item in lyrics:
+        if not isinstance(item,dict) or not isinstance(item.get('bar'),int) or item['bar']<1: raise ValueError('Invalid lyric bar')
+        if not isinstance(item.get('text',''),str) or len(item.get('text',''))>1200: raise ValueError('Lyric line too long')
+        anchors=item.get('anchors',[])
+        if not isinstance(anchors,list) or len(anchors)>30: raise ValueError('Invalid word anchors')
+        for a in anchors:
+            if not isinstance(a,dict) or type(a.get('beat')) is not int or type(a.get('word_index')) is not int: raise ValueError('Invalid word anchor')
     return payload
 
 def rendered(payload,transpose_steps=0):
@@ -22,14 +32,8 @@ def rendered(payload,transpose_steps=0):
 def export_text(payload,mode='chords'):
     p=rendered(payload)
     lines=[p.get('title','Untitled'),f"Key: {p['key']}  Tempo: {p['bpm']}  Meter: {p['beats_per_bar']}/4",'']
-    last_section=None
-    for i in range(0,len(p['beats']),p['beats_per_bar']):
-        bar=p['beats'][i:i+p['beats_per_bar']]
-        sec=next((b['section'] for b in bar if b.get('section')),None)
-        if sec and sec!=last_section:
-            lines.append('['+sec+']');last_section=sec
-        vals=[b['number'] if mode=='nashville' else b['chord'] for b in bar]
-        lines.append(f"{bar[0]['bar']:>3}: | "+'  '.join(vals)+' |')
+    lines.append('Chord ranges indicate beat numbers within each measure; 1-4 = full 4/4 bar.')
+    lines.append(measure_text(p, mode))
     return '\n'.join(lines)+'\n'
 
 def export_csv(payload):

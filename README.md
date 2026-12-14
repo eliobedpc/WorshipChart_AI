@@ -1,3 +1,27 @@
+# WorshipChart AI 0.5 — Musician-first charts and lyrics
+
+This package upgrades v0.4 without changing the Linux/macOS/Render environment split.
+
+## What is new
+- Measure-based bar cards: one clickable tile per beat, with visual duration groups.
+- Explicit text export durations: `| Cmaj7 (1-2) Am (3-4) |` in 4/4. Duration refers to beats, not strums.
+- Editable per-bar lyric lines and per-chord-change word selectors. Lyrics are MANUAL and not inferred from audio.
+- ChordPro `.cho` export for words with aligned chords. Unassigned chords are included as a comment rather than placed at arbitrary words.
+- New tests for durations and lyric alignment. Brand logo included.
+
+**Timing caveat:** The underlying v0.4 beat grid is still an approximate constant-tempo grid starting at 0 seconds; it is NOT a downbeat-accurate score. Validate bar phase, meter, pickup, and chord changes by ear before rehearsal. Meter selector treats 6 as 6/4, not 6/8.
+
+## Update an existing repo
+Unpack the contents of the `worshipchart_ai/` folder over your repository. Do not overwrite `.env`, training data or `.git`. Activate your existing Python 3.11 virtual environment, install `requirements-dev.txt` if needed, and run `python -m pytest -q` then `python app.py`. Render continues to use lightweight requirements and audio processing is off by default.
+
+## Exports
+- **Chords / Nashville:** bar-wise chord ranges with explicit beat counts, including partial final bars.
+- **ChordPro (chords or numbers):** lyrics with bracketed chord markers at user-selected word starts, with unaligned chords reported in comments.
+- **JSON/CSV:** existing annotations. JSON now includes `lyrics` entries.
+
+## Future AI lyric alignment
+Audio sung-word recognition is NOT implemented. First introduce lyrics paste/import, then optional vocal stem extraction and forced alignment with verified words and manual review. Singing, melismas and overlapping vocals degrade ASR accuracy; a user-verified lyric transcript is a better starting point.
+
 # WorshipChart AI v0.4 — Multi-Model Recognition Lab
 
 This updates v0.3 and keeps **one repository** for Linux development/training and Render's lightweight editor.
