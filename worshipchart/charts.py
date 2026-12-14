@@ -1,13 +1,17 @@
 import csv, io, json
 from .arrangement import measures, measure_text, chordpro
 from .theory import romanless_number, transpose, transpose_key, parse_key, CHORD_RE
+from .meter import chart_meter
 
 def validate_chart(payload):
     if not isinstance(payload,dict): raise ValueError('Invalid chart')
     parse_key(payload['key'])
+    meter_name, meter_info=chart_meter(payload)
     rows=payload.get('beats',[])
     if not isinstance(rows,list) or not rows or len(rows)>10000: raise ValueError('Invalid beats')
     for row in rows:
+        if not isinstance(row,dict) or not 1 <= int(row.get('beat',0)) <= meter_info['numerator']:
+            raise ValueError('Beat/subdivision outside selected meter')
         c=str(row.get('chord','')).strip()
         if c not in ('N','?') and not CHORD_RE.fullmatch(c): raise ValueError('Unsupported chord '+c)
         if len(str(row.get('section','')))>50: raise ValueError('Section is too long')
@@ -31,8 +35,8 @@ def rendered(payload,transpose_steps=0):
 
 def export_text(payload,mode='chords'):
     p=rendered(payload)
-    lines=[p.get('title','Untitled'),f"Key: {p['key']}  Tempo: {p['bpm']}  Meter: {p['beats_per_bar']}/4",'']
-    lines.append('Chord ranges indicate beat numbers within each measure; 1-4 = full 4/4 bar.')
+    lines=[p.get('title','Untitled'),f"Key: {p['key']}  Tempo: {p['bpm']}  Meter: {chart_meter(p)[0]}",'']
+    lines.append(f"Ranges use {chart_meter(p)[1]['unit']} grid positions; they indicate chord duration, not strums.")
     lines.append(measure_text(p, mode))
     return '\n'.join(lines)+'\n'
 

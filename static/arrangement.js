@@ -26,18 +26,18 @@ function node(tag,cls,text){const e=document.createElement(tag);if(cls)e.classNa
 function renderMusician(){
   if(!chart)return;
   const bars=$('bar-cards'),lyrics=$('lyric-cards');bars.replaceChildren();lyrics.replaceChildren();
-  const mode=$('view').value;
+  const mode=$('view').value;const time=chart.time_signature||chart.beats_per_bar+'/4'; const unit=time.endsWith('/8')?'eighth-note units':time.endsWith('/2')?'half-note beats':'quarter-note beats';
   for(const {bar,beats} of groupedBars()){
     const spans=changesFor(beats);const m=node('article','measure-card');
-    const head=node('div','measure-heading');head.append(node('strong','',`Bar ${bar}`),node('span','',beats.find(b=>b.section)?.section||''));m.append(head);
+    const head=node('div','measure-heading');head.append(node('strong','',`Bar ${bar}`),node('span','',`${time} · ${beats.find(b=>b.section)?.section||''}`));m.append(head);
     const strip=node('div','beat-strip');
     for(const b of beats){
       const chip=node('button','beat-chip',mode==='nashville'?b.number||b.chord:b.chord);
-      chip.type='button';chip.title=`Bar ${bar}, beat ${b.beat}: click to change chord`;
+      chip.type='button';chip.title=`Bar ${bar}, unit ${b.beat}: click to change chord`;
       chip.setAttribute('aria-label',chip.title);
-      chip.append(node('small','',`Beat ${b.beat}`));
+      chip.append(node('small','',`Unit ${b.beat}`));
       chip.addEventListener('click',()=>{
-        const value=window.prompt(`Chord at bar ${bar}, beat ${b.beat} (e.g. Cmaj7 or Am)`,b.chord);
+        const value=window.prompt(`Chord at bar ${bar}, unit ${b.beat} (e.g. Cmaj7 or Am)`,b.chord);
         if(value===null)return;
         const clean=value.trim();if(!/^([A-G](?:#|b)?)(m7|maj7|sus4|sus2|add9|m|7|dim|aug)?(?:\/[A-G](?:#|b)?)?$/.test(clean)&&!['N','?'].includes(clean)){
           status('Unsupported chord spelling. Example: Cmaj7, Am, D/F#');return;
@@ -48,7 +48,7 @@ function renderMusician(){
     m.append(strip);
     const spanline=node('div','measure-summary');for(const sp of spans){
       const name=mode==='nashville'?(sp.number||sp.chord):sp.chord;
-      spanline.append(node('span','duration-pill',`${name} · ${sp.count} beat${sp.count===1?'':'s'} (${sp.beat}–${sp.beat+sp.count-1})`));
+      spanline.append(node('span','duration-pill',`${name} · ${sp.count} ${unit} (${sp.beat}–${sp.beat+sp.count-1})`));
     }
     m.append(spanline);bars.append(m);
 

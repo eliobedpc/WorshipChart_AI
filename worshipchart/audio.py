@@ -1,6 +1,7 @@
 import numpy as np
 import librosa
 from .theory import NOTES_SHARP
+from .meter import get_meter, grid_seconds
 SR=22050
 HOP=512
 TRIADS = {name+suffix:(root, intervals) for root,name in enumerate(NOTES_SHARP) for suffix,intervals in [('',[0,4,7]),('m',[0,3,7])]}
@@ -13,7 +14,7 @@ LABELS=list(TEMPLATES)
 MATRIX=np.stack(list(TEMPLATES.values()))
 
 def extract(audio_path, bpm_override=None, beats_per_bar=4, max_duration=600):
-    if beats_per_bar not in (3,4,6): raise ValueError('Meter must be 3, 4, or 6 beats per bar')
+    meter_name, meter_info=get_meter(beats_per_bar)
     y,sr=librosa.load(str(audio_path),sr=SR,mono=True,duration=max_duration+1)
     if len(y)<SR: raise ValueError('Audio must be at least one second')
     if len(y)/sr > max_duration: raise ValueError('Audio exceeds 10-minute limit')
@@ -28,7 +29,7 @@ def extract(audio_path, bpm_override=None, beats_per_bar=4, max_duration=600):
         if not 35<=bpm<=220: raise ValueError('BPM must be between 35 and 220')
     # A regular beat grid is intentionally used as a simple, user-adjustable MVP.
     # Audio onset/beat phase detection is future work; bars may be offset.
-    beat_seconds=60/bpm
+    beat_seconds=grid_seconds(bpm,meter_name)
     starts=np.arange(0,duration,beat_seconds)
     features=[]
     for t in starts:
@@ -37,7 +38,7 @@ def extract(audio_path, bpm_override=None, beats_per_bar=4, max_duration=600):
         z=z/(np.linalg.norm(z)+1e-8)
         features.append(z)
     X=np.asarray(features)
-    return {'features':X,'bpm':round(bpm,2),'duration':round(duration,3),'beat_seconds':beat_seconds,'beats_per_bar':beats_per_bar}
+    return {'features':X,'bpm':round(bpm,2),'duration':round(duration,3),'beat_seconds':beat_seconds,'beats_per_bar':meter_info['numerator'], 'time_signature':meter_name}
 
 def predict(X, trained=None):
     if trained is not None:

@@ -1,14 +1,14 @@
 """Measure-aware chord durations and editable lyric/word anchors.
 
-Duration units are quarter-note beats for the app's current N/4 meter model.
+Duration units are grid cells: quarter notes in N/4, eighths in N/8, half notes in 2/2.
 """
 import re
+from .meter import chart_meter
 
 
 def measures(chart):
-    meter = int(chart['beats_per_bar'])
-    if meter not in (3, 4, 6):
-        raise ValueError('Only 3/4, 4/4 and 6/4 grids are supported')
+    time_signature, meter_info = chart_meter(chart)
+    meter = meter_info['numerator']
     grouped = {}
     for beat in chart['beats']:
         grouped.setdefault(int(beat['bar']), []).append(beat)
@@ -25,7 +25,7 @@ def measures(chart):
                                 'start_beat': int(b['beat']), 'duration_beats': 1})
             else:
                 changes[-1]['duration_beats'] += 1
-        result.append({'bar':bar_no, 'meter_beats':meter, 'beats_present':len(beats),
+        result.append({'bar':bar_no, 'meter_beats':meter, 'beats_present':len(beats), 'time_signature':time_signature, 'unit':meter_info['unit'],
                        'changes':changes, 'section': next((b.get('section') for b in beats if b.get('section')), '')})
     return result
 
@@ -56,7 +56,7 @@ def chordpro(chart, mode='chords'):
     """
     lines = [f"{{title: {str(chart.get('title','Untitled')).replace('}', '')}}}",
              f"{{key: {chart['key']}}}", f"{{tempo: {chart['bpm']}}}",
-             f"{{time: {chart['beats_per_bar']}/4}}", '']
+             f"{{time: {chart_meter(chart)[0]}}}", '']
     lyrics = {int(x['bar']): x for x in chart.get('lyrics', [])}
     for bar in measures(chart):
         item = lyrics.get(bar['bar'], {})

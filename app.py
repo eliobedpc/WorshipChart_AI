@@ -14,6 +14,9 @@ from werkzeug.utils import secure_filename
 from storage import init_storage, persistent, read_chart, write_chart
 from worshipchart.charts import rendered, export_text, export_csv, validate_chart
 from worshipchart.arrangement import measures, chordpro
+from worshipchart.meter import get_meter
+from worshipchart.harmony import key_guide, key_names
+from worshipchart.printchart import print_chart
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env", override=False)
@@ -72,6 +75,17 @@ def config():
                     'max_upload_mb': app.config['MAX_CONTENT_LENGTH'] // (1024 * 1024), 'backends': ['baseline', 'trained', 'lv_chordia']})
 
 
+@app.get('/api/theory/keys')
+def theory_keys():
+    return jsonify({'keys': key_names()})
+
+@app.get('/api/theory/key-guide')
+def theory_guide():
+    try:
+        return jsonify(key_guide(request.args.get('key', 'G major')))
+    except ValueError as exc:
+        return err(str(exc))
+
 @app.post('/api/demo')
 def demo():
     demo_chart = json.loads((ROOT / 'examples' / 'sample_chart.json').read_text())
@@ -99,7 +113,7 @@ def analyze():
         if backend not in ALLOWED_BACKENDS:
             return err('Unknown model backend')
         tempo_text = request.form.get('bpm', '').strip()
-        meter = int(request.form.get('meter', '4'))
+        meter, meter_info = get_meter(request.form.get('meter', '4/4'))
         with tempfile.TemporaryDirectory() as temp_dir:
             path = Path(temp_dir) / ('input' + ext)
             file.save(path)
@@ -132,7 +146,8 @@ def analyze():
             'title': Path(secure_filename(file.filename)).stem[:100],
             'key': estimate_key(analysis['features']),
             'bpm': analysis['bpm'],
-            'beats_per_bar': meter,
+            'beats_per_bar': meter_info['numerator'],
+            'time_signature': meter,
             'duration': analysis['duration'],
             'beats': beats,
             'method': backend,
@@ -186,6 +201,11 @@ def export(fmt):
             body, mime, ext = export_csv(chart), 'text/csv', 'csv'
         elif fmt in ('chordpro', 'chordpro_numbers'):
             body, mime, ext = chordpro(rendered(chart), 'nashville' if fmt == 'chordpro_numbers' else 'chords'), 'text/plain', 'cho'
+        elif fmt == 'pdf':
+            from worshipchart.pdfchart import render_pdf
+            body = render_pdf(print_chart(chart))
+            return Response(body, mimetype='application/pdf',
+                            headers={'Content-Disposition': 'attachment; filename="worshipchart-lyrics-chords.pdf"'})
         elif fmt in ('chords', 'nashville'):
             body, mime, ext = export_text(chart, fmt), 'text/plain', 'txt'
         else:
@@ -196,9 +216,21 @@ def export(fmt):
         return err(str(exc))
 
 
+@app.post('/api/print-preview')
+def print_preview():
+    try:
+        payload = request.form.get('chart', '')
+        if not payload or len(payload) > 2000000:
+            return err('Missing or oversized chart payload')
+        chart = validate_chart(json.loads(payload))
+        return render_template('print_chart.html', chart=print_chart(chart))
+    except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+        return err(str(exc))
+
+
 @app.get('/api/health')
 def health():
-    return jsonify({'ok': True, 'service': 'WorshipChart AI', 'version': '0.5.0'})
+    return jsonify({'ok': True, 'service': 'WorshipChart AI', 'version': '0.7.0'})
 
 
 @app.errorhandler(413)

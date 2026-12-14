@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ chart.title }} — WorshipChart AI</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='print.css') }}"></head>
+<body><div class="toolbar"><strong>WorshipChart AI · Print preview</strong><span>Review lyric anchors and chord timing before sharing.</span><button id="print-btn" type="button">Print / Save as PDF</button></div>
+<main class="sheet">
+<header class="charthead"><img src="{{ url_for('static', filename='images/worshipchart_ai_logo.png') }}" alt="WorshipChart AI"><div><p class="eyebrow">WORSHIPCHART AI · LEAD SHEET</p><h1>{{ chart.title }}</h1><p class="meta">Key: <strong>{{ chart.key }}</strong> · Meter: <strong>{{ chart.time_signature }}</strong> · Tempo: <strong>{{ chart.bpm }} BPM</strong></p></div></header>
+<p class="hint">Chord names appear above the lyric word you selected. Unaligned chord changes remain visible as measure cues ({{ chart.unit }}).</p>
+{% set sections = namespace(last='') %}
+{% for bar in chart.bars %}
+{% if bar.section and bar.section != sections.last %}<h2 class="section">{{ bar.section }}</h2>{% set sections.last = bar.section %}{% endif %}
+<section class="bar"><h3>BAR {{ bar.bar }}{% if not bar.is_complete %} <span>· partial bar</span>{% endif %}</h3>
+{% if bar.words %}<div class="lyricline">{% for token in bar.words %}<span class="word"><span class="chord">{{ token.chords|join(' / ') if token.chords else '\u00a0' }}</span><span class="lyric">{{ token.word }}</span></span>{% endfor %}</div>{% endif %}
+{% if bar.cues %}<p class="cues">Unaligned / instrumental: {% for cue in bar.cues %}<span>{{ cue.chord }} ({{ cue.start }}{% if cue.duration > 1 %}–{{ cue.start + cue.duration - 1 }}{% endif %})</span>{% endfor %}</p>{% endif %}
+</section>
+{% endfor %}
+<footer>Generated with WorshipChart AI · Check all transcriptions before rehearsal.</footer>
+</main><script src="{{ url_for('static', filename='print.js') }}"></script></body></html>

@@ -17,3 +17,7 @@
 .word-picker{display:block;margin:9px 0;font-size:12px}
 .word-picker select{margin-top:3px}
 details{margin-top:18px}summary{padding:12px;cursor:pointer;color:#a9d6dd}
+
+.key-guide { margin-top: 18px; padding: 14px; background: var(--surface, #f4f7f9); border-radius: 12px; border: 1px solid #dbe3e8; }
+.diatonic-chords { display:flex; flex-wrap:wrap; gap: 7px; margin:12px 0; }
+#signature-summary { font-size: .9rem; line-height: 1.6; }
